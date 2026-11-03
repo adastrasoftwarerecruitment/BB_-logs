@@ -345,8 +345,18 @@ function drawUpdates(r){
 
 /* ---------- Settings ---------- */
 function settings(){
-  paint(head('Settings',cfg.key?'#/':'')+`<div class="panel"><div class="grid"><label class="wide">Relay address<input id="u" value="${esc(cfg.url)}" placeholder="https://your-worker.workers.dev" autocapitalize="off" autocomplete="off"></label><label class="wide">App key<input id="k" type="password" value="${esc(cfg.key)}" autocapitalize="off" autocomplete="off"></label></div><p class="sub">Use the editor key to enter data, or the viewer key to look at records without changing them.</p></div><button class="b p" id="s" style="width:100%;margin-top:14px">Save and connect</button>${cfg.key?'<div class="mini"><button class="b d" id="out">Sign out</button></div>':''}${cfg.key?nav('set'):''}`);
+  paint(head('Settings',cfg.key?'#/':'')+`<div class="panel"><div class="grid"><label class="wide">Relay address<input id="u" value="${esc(cfg.url)}" placeholder="https://your-worker.workers.dev" autocapitalize="off" autocomplete="off"></label><label class="wide">App key<input id="k" type="password" value="${esc(cfg.key)}" autocapitalize="off" autocomplete="off"></label></div><p class="sub">Use the editor key to enter data, or the viewer key to look at records without changing them.</p></div><button class="b p" id="s" style="width:100%;margin-top:14px">Save and connect</button>${cfg.key?'<div class="mini"><button class="b d" id="out">Sign out</button></div>':''}${cfg.key&&isEd()?`<div class="sec">Excel sync</div><div class="panel"><p class="sub" style="margin:0 0 12px">Sends every record to the shared Excel file through the Excel flow. Use it once after setting up the flow, or if rows are missing.</p><button class="b" id="rs" style="width:100%">Send all records to Excel</button></div>`:''}${cfg.key?nav('set'):''}`);
   if($('#navx'))$('#navx').onclick=exportXlsx;
+  if($('#rs'))$('#rs').onclick=async()=>{
+    const b=$('#rs');b.disabled=true;
+    try{
+      const list=await api('/api/services?limit=5000');let n=0;
+      if(!list.length){toast('There are no records to send yet.',true);return;}
+      for(const r of list){await api(`/api/services/${r.id}/resync`,{method:'POST'});n++;b.textContent=`Sending ${n} of ${list.length}...`;}
+      toast(`Sent ${n} record${n===1?'':'s'} to the Excel flow. Rows appear in the file in a few seconds.`,false,5000);
+    }catch(e){toast(e.message,true,6000);}
+    finally{b.disabled=false;b.textContent='Send all records to Excel';}
+  };
   $('#s').onclick=async()=>{
     const u=$('#u').value.trim().replace(/\/+$/,''),k=$('#k').value.trim();
     if(!/^https:\/\//.test(u)||!k)return toast('Enter the relay address (starting with https://) and the app key',true,4500);
