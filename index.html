@@ -257,6 +257,7 @@ function wireDetails(r,back){
     try{await api('/api/services/'+r.id,{method:'DELETE'});dirty=false;toast('Record deleted');location.hash='/';}catch(e){toast(e.message,true);}
   };
 }
+const PAIRNOTE={inward:'Saved now. It is posted to Teams together with the Problem stage.',problem:'This posts one Teams message with the Inward and Problem stages together.',solution:'Saved now. It is posted to Teams together with the Outward stage.',outward:'This posts one Teams message with the Solution and Outward stages together.'};
 function review(stage,r,data){
   return new Promise(res=>{
     const rows=FIELDS[stage].map(([k,l])=>[lab(stage,k,l),data[k]]);
@@ -264,7 +265,7 @@ function review(stage,r,data){
     const blank=rows.length-filled.length;
     const show=(l,v)=>/date$/i.test(l)||l==='Date'?fmt(v):l==='Problem solved'?(v==='yes'?'Yes':'No'):v;
     const el=document.createElement('div');el.className='sheet-bg';
-    el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Review before submitting"><h2>Review ${LBL[stage]} stage</h2><p class="sub" style="margin:2px 0 8px"><span>${esc(r.battery_no)}</span>${blank?`<span>${blank} box${blank>1?'es':''} left blank</span>`:''}</p>${filled.map(([l,v])=>`<div class="rv"><span>${esc(l)}</span><b>${esc(show(l,v))}</b></div>`).join('')}<div class="bar2"><button class="b" id="rvc">Back to edit</button><button class="b p" id="rvs">Submit to Teams</button></div></div>`;
+    el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Review before submitting"><h2>Review ${LBL[stage]} stage</h2><p class="sub" style="margin:2px 0 4px"><span>${esc(r.battery_no)}</span>${blank?`<span>${blank} box${blank>1?'es':''} left blank</span>`:''}</p><div class="note ok" style="margin:6px 0 4px">${PAIRNOTE[stage]}</div>${filled.map(([l,v])=>`<div class="rv"><span>${esc(l)}</span><b>${esc(show(l,v))}</b></div>`).join('')}<div class="bar2"><button class="b" id="rvc">Back to edit</button><button class="b p" id="rvs">${stage==='problem'||stage==='outward'?'Submit and post':'Submit'}</button></div></div>`;
     const end=v=>{el.remove();res(v);};
     el.addEventListener('click',e=>{if(e.target===el)end(false);});
     document.body.appendChild(el);
@@ -281,7 +282,7 @@ function draw(r,stage){
   if(!ed&&S.state!=='submitted')body='<p class="blank">This stage has not been recorded yet.</p>';
   else body=`<div class="panel"><div class="grid" id="f">${formHtml(r,stage,data,ro)}</div></div>`;
   const bar=!ed?'':S.state==='submitted'?`<div class="bar"><button class="b" id="reopen">Reopen to edit</button></div>`:`<div class="bar"><button class="b" id="draft">Save draft</button><button class="b p" id="submit"${prior.length?' disabled':''}>Review and submit</button></div>`;
-  const notes=`${ed&&S.state==='draft'?'<div class="note">Draft saved. Nothing has been posted to Teams yet.</div>':''}${ed&&S.state==='submitted'?'<div class="note ok">Submitted and posted to Teams.</div>':''}${ed&&prior.length&&S.state!=='submitted'?`<div class="note">You can save a draft now. Submit the ${prior.map(s=>LBL[s]).join(', ')} stage first to submit this one.</div>`:''}`;
+  const notes=`${ed&&S.state==='draft'?'<div class="note">Draft saved. Nothing has been posted to Teams yet.</div>':''}${ed&&S.state==='submitted'?(S.data._posted?'<div class="note ok">Submitted and posted to Teams.</div>':stage==='inward'||stage==='solution'?`<div class="note ok">Submitted. It is posted to Teams together with the ${stage==='inward'?'Problem':'Outward'} stage.</div>`:'<div class="note">Submitted, but the Teams post did not go through. Reopen and submit again to retry.</div>'):''}${ed&&prior.length&&S.state!=='submitted'?`<div class="note">You can save a draft now. Submit the ${prior.map(s=>LBL[s]).join(', ')} stage first to submit this one.</div>`:''}`;
   paint(frame(r,stage,notes+body,bar,details(r)));
   const F=$('#f');
   if(F&&!ro){
@@ -299,7 +300,7 @@ function draw(r,stage){
     try{
       const res=await api(`/api/services/${id}/${stage}`,{method:'PUT',body:{data:data2,submit}});
       dirty=false;keep(res.record);
-      if(submit){const t=res.teams;toast(t&&t.ok?'Submitted and posted to Teams':`Submitted and saved, but the Teams post failed (status ${t?t.status:'?'}). Check the relay.`,!(t&&t.ok),t&&t.ok?3200:7000);
+      if(submit){const t=res.teams;if(t&&t.skipped)toast(`Submitted. It will be posted to Teams together with the ${t.wait} stage.`,false,4200);else toast(t&&t.ok?'Submitted and posted to Teams':`Submitted and saved, but the Teams post failed (status ${t?t.status:'?'}). Check the relay.`,!(t&&t.ok),t&&t.ok?3200:7000);
         const nx=res.record.current_stage==='completed'?stage:res.record.current_stage;history.replaceState(null,'',`#/r/${id}/${nx}`);draw(res.record,nx);}
       else{toast('Draft saved');draw(res.record,stage);}
     }catch(e){toast(e.message,true,6000);busy(false);if(prior.length&&$('#submit'))$('#submit').disabled=true;}
@@ -307,7 +308,7 @@ function draw(r,stage){
   if($('#draft'))$('#draft').onclick=()=>save(false);
   if($('#submit'))$('#submit').onclick=()=>save(true);
   if($('#reopen'))$('#reopen').onclick=async()=>{
-    if(!confirm('Reopen this stage? It becomes a draft you can edit, and submitting again posts a corrected message to Teams.'))return;
+    if(!confirm('Reopen this stage? It becomes a draft you can edit, and if its Teams message was already sent, submitting again posts a corrected combined message.'))return;
     try{const res=await api(`/api/services/${id}/${stage}/reopen`,{method:'POST'});keep(res.record);draw(res.record,stage);}catch(e){toast(e.message,true);}
   };
   wireDetails(r,stage);
