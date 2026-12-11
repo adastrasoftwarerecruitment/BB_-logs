@@ -183,6 +183,13 @@ a.b{text-decoration:none}
 .sk{animation:sh 1.2s infinite linear}@keyframes sh{to{background-position:-200% 0}}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.ph{display:flex;flex-wrap:wrap;gap:12px;padding:16px 18px 12px}
+.ph .th{position:relative;width:92px;height:92px;border-radius:22px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.ph .th img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .th button{position:absolute;top:5px;right:5px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:18px;line-height:1;display:grid;place-items:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.ph .add{width:92px;height:92px;border-radius:22px;border:1.5px dashed var(--ter);background:var(--fill);color:var(--tint);font:inherit;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .4s var(--spring)}
+.ph .add span{font-size:30px;line-height:1;font-weight:400}
+.ph .add:active{transform:scale(.92)}
 </style>
 </head>
 <body>
@@ -192,8 +199,21 @@ a.b{text-decoration:none}
 <script>
 const BRAND='Raptee.HV';
 const ST=['inward','problem','solution','outward'],LBL={inward:'Inward',problem:'Problem',solution:'Solution',outward:'Outward'};
-const MEAS=[['date','Date','d'],['pack_voltage','Pack voltage (V)','n'],['max_string_voltage','Max string voltage (V)','n'],['max_string_no','Max string no.','i'],['min_string_voltage','Min string voltage (V)','n'],['min_string_no','Min string no.','i'],['max_temp','Max temp (°C)','n'],['min_temp','Min temp (°C)','n'],['diff_voltage','Diff voltage (V)','n'],['fuel_gauge','Fuel gauge o/p','t'],['soc','SOC (%)','n'],['capacity_ah','Battery capacity (Ah)','n'],['ip67_psi','IP67 test (psi)','n']];
-const FIELDS={inward:MEAS,problem:[['description','Problem description','t']],solution:[['solution','Solution proposed','t'],['solved','Problem solved','t']],outward:[...MEAS,['status','Status','t']]};
+const MEAS = [
+  ['date', 'Date', 'd'],
+  ['pack_voltage', 'Pack voltage (V)', 't'],
+  ['max_string_voltage', 'Max string voltage (V)', 't'],
+  ['max_string_no', 'Max string no.', 't'],
+  ['min_string_voltage', 'Min string voltage (V)', 't'],
+  ['min_string_no', 'Min string no.', 't'],
+  ['max_temp', 'Max temp (°C)', 't'],
+  ['min_temp', 'Min temp (°C)', 't'],
+  ['diff_voltage', 'Diff voltage (V)', 't'],
+  ['fuel_gauge', 'Fuel gauge o/p', 't'],
+  ['soc', 'SOC (%)', 't'],
+  ['capacity_ah', 'Battery capacity (Ah)', 't'],
+  ['ip67_psi', 'IP67 test (psi)', 't']
+];const FIELDS={inward:MEAS,problem:[['description','Problem description','t']],solution:[['solution','Solution proposed','t'],['solved','Problem solved','t']],outward:[...MEAS,['status','Status','t']]};
 const lab=(s,k,l)=>k==='date'?LBL[s]+' date':l;
 const STATUSES=['Serviced - OK','Serviced - with remarks','Not repairable','Returned as is'];
 const UPD_STATUS=['In progress','Testing','Waiting for parts','On hold','Ready for outward'];
@@ -247,9 +267,9 @@ async function home(){
   const t=today(),done=r=>r.current_stage==='completed',hasDraft=r=>ST.some(s=>r.stages[s].state==='draft'),miss=r=>inWin(r)&&r.last_update!==t;
   const card=r=>{
     const cur=r.current_stage,dr=cur!=='completed'&&r.stages[cur].state==='draft',o=r.stages.outward.data,w=inWin(r);
-    return `<div class="card ${done(r)?'done':''}"><a class="cl" href="#/r/${r.id}"><div class="row"><b class="bn">${esc(r.battery_no)}</b>${pips(r)}</div><div class="sub"><span>${esc(r.ref)}</span>${r.bms_no?`<span>BMS ${esc(r.bms_no)}</span>`:''}</div><div class="meta">${done(r)?`<span class="chip ok">Completed</span>${o.date?`<span>Out ${fmt(o.date)}</span>`:''}${o.status?`<span>${esc(o.status)}</span>`:''}`:`<span class="chip">Next: ${LBL[cur]}</span>${dr&&isEd()?'<span class="chip draft">Draft saved</span>':''}${w?(r.last_update===t?'<span class="chip ok">Updated today</span>':'<span class="chip warn">No update today</span>'):''}${w&&r.last_update?`<span>Last update ${fmt(r.last_update)}</span>`:''}`}</div></a>${isEd()&&miss(r)?`<div class="ca"><a class="b s p" href="#/r/${r.id}/updates">Add today's update</a></div>`:''}</div>`;};
+    return `<div class="card ${done(r)?'done':''}"><a class="cl" href="#/r/${r.id}"><div class="row"><b class="bn">${esc(r.battery_no)}</b>${pips(r)}</div><div class="sub"><span>${esc(r.ref)}</span>${r.vin?`<span>VIN ${esc(r.vin)}</span>`:''}${r.bms_no?`<span>BMS ${esc(r.bms_no)}</span>`:''}</div><div class="meta">${done(r)?`<span class="chip ok">Completed</span>${o.date?`<span>Out ${fmt(o.date)}</span>`:''}${o.status?`<span>${esc(o.status)}</span>`:''}`:`<span class="chip">Next: ${LBL[cur]}</span>${dr&&isEd()?'<span class="chip draft">Draft saved</span>':''}${w?(r.last_update===t?'<span class="chip ok">Updated today</span>':'<span class="chip warn">No update today</span>'):''}${w&&r.last_update?`<span>Last update ${fmt(r.last_update)}</span>`:''}`}</div></a>${isEd()&&miss(r)?`<div class="ca"><a class="b s p" href="#/r/${r.id}/updates">Add today's update</a></div>`:''}</div>`;};
   const drawList=()=>{
-    const f=list.filter(r=>!q||(r.battery_no+' '+r.bms_no).toUpperCase().includes(q.toUpperCase()));
+    const f=list.filter(r=>!q||(r.battery_no+' '+r.bms_no+' '+(r.vin||'')).toUpperCase().includes(q.toUpperCase()));
     const open=f.filter(r=>!done(r)),comp=f.filter(done);
     let shown=tab==='open'?open:comp;
     if(tab==='open'&&flt==='drafts')shown=open.filter(hasDraft);
@@ -279,7 +299,7 @@ async function home(){
 /* ---------- New ---------- */
 function newRec(){
   if(!isEd())return location.hash='/';
-  paint(head('New battery','#/')+`<div class="panel"><div class="grid"><label class="wide">Battery number<input id="bn" autocomplete="off" autocapitalize="characters"></label><label class="wide">BMS number<input id="bms" autocomplete="off"></label></div></div><div id="found" style="margin-top:14px"></div><div class="bar"><button class="b p" id="go">Start inward stage</button></div>`);
+  paint(head('New battery','#/')+`<div class="panel"><div class="grid"><label class="wide">Battery number<input id="bn" autocomplete="off" autocapitalize="characters"></label><label class="wide">VIN<input id="vin" autocomplete="off" autocapitalize="characters" maxlength="30" placeholder="Vehicle number"></label><label class="wide">BMS number<input id="bms" autocomplete="off"></label></div></div><div id="found" style="margin-top:14px"></div><div class="bar"><button class="b p" id="go">Start inward stage</button></div>`);
   let tm;
   $('#bn').oninput=()=>{clearTimeout(tm);tm=setTimeout(async()=>{
     const v=$('#bn').value.trim();if(!v){$('#found').innerHTML='';return;}
@@ -291,12 +311,47 @@ function newRec(){
   $('#go').onclick=async()=>{
     const bn=$('#bn').value.trim();if(!bn)return toast('Enter the battery number',true);
     $('#go').disabled=true;
-    try{const r=await api('/api/services',{method:'POST',body:{battery_no:bn,bms_no:$('#bms').value}});location.hash='/r/'+r.id;}
+    try{const r=await api('/api/services',{method:'POST',body:{battery_no:bn,bms_no:$('#bms').value,vin:$('#vin').value}});location.hash='/r/'+r.id;}
     catch(e){toast(e.message,true,5000);$('#go').disabled=false;}
   };
 }
 
 /* ---------- Record ---------- */
+const photoStore={};
+function shrink(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('This photo could not be opened.'));};
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      for(const max of [560,460,380,320,260]){
+        const sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(img.naturalWidth*sc));c.height=Math.max(1,Math.round(img.naturalHeight*sc));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        for(let q=.72;q>=.3;q-=.08){const d=c.toDataURL('image/jpeg',q);if(d.length<=19000)return res(d);}
+      }
+      rej(new Error('This photo could not be made small enough for Teams.'));
+    };
+    img.src=url;
+  });
+}
+function wirePhotos(id){
+  const box=$('#ph'),inp=$('#pf'),list=()=>photoStore[id]||(photoStore[id]=[]);
+  const render=()=>{
+    box.innerHTML=list().map((u,i)=>`<div class="th"><img src="${u}" alt="Photo ${i+1}"><button type="button" data-x="${i}" aria-label="Remove photo ${i+1}">&times;</button></div>`).join('')+(list().length<3?'<button class="add" id="padd" type="button"><span>+</span>Add photo</button>':'');
+    const a=$('#padd');if(a)a.onclick=()=>inp.click();
+  };
+  box.onclick=e=>{const x=e.target.closest('[data-x]');if(x){list().splice(+x.dataset.x,1);dirty=true;render();}};
+  inp.onchange=async()=>{
+    for(const f of [...inp.files]){
+      if(list().length>=3){toast('You can attach up to 3 photos.',true);break;}
+      try{list().push(await shrink(f));dirty=true;render();}catch(e){toast(e.message,true,5000);}
+    }
+    inp.value='';
+  };
+  if(list().length)dirty=true;
+  render();
+}
 const GROUPS=[['Date',['date']],['Voltage',['pack_voltage','max_string_voltage','max_string_no','min_string_voltage','min_string_no','diff_voltage']],['Temperature',['max_temp','min_temp']],['Charge and capacity',['fuel_gauge','soc','capacity_ah']],['IP67 test',['ip67_psi']]];
 function fld(s,k,l,t,v,ro,was){
   const L=lab(s,k,l),dis=ro?'disabled':'',val=v==null?'':esc(v);
@@ -304,9 +359,8 @@ function fld(s,k,l,t,v,ro,was){
   if(k==='description'||k==='solution')return `<label class="stack"><span class="lb">${L}</span><textarea data-k="${k}" rows="7" ${dis}>${val}</textarea></label>`;
   if(k==='solved')return `<label><span class="lb">${L}</span><select data-k="solved" ${dis}><option value="">Select</option><option value="yes"${v==='yes'?' selected':''}>Yes</option><option value="no"${v==='no'?' selected':''}>No</option></select></label>`;
   if(k==='status')return `<label><span class="lb">${L}</span><input data-k="status" list="stl" value="${val}" ${dis} autocomplete="off" placeholder="Select or type"><datalist id="stl">${STATUSES.map(x=>`<option value="${x}">`).join('')}</datalist></label>`;
-  if(k==='ip67_psi')return `<label><span class="lb">${L} <small>20 to 40</small></span><input data-k="ip67_psi" type="number" inputmode="decimal" enterkeyhint="next" step="any" min="20" max="40" value="${val}" ${dis} placeholder="psi"><span class="hint" id="ipH"></span>${W}</label>`;
-  const ty=t==='d'?'date':t==='t'?'text':'number';
-  return `<label><span class="lb">${L}</span><input data-k="${k}" type="${ty}" ${ty==='number'?`inputmode="decimal" step="${t==='i'?1:'any'}"`:''} enterkeyhint="next" value="${val}" ${dis}>${W}</label>`;
+  const ty=t==='d'?'date':'text';
+  return `<label><span class="lb">${L}</span><input data-k="${k}" type="${ty}" ${ty==='text'?'autocomplete="off" maxlength="100"':''} enterkeyhint="next" value="${val}" ${dis}>${W}</label>`;
 }
 function formHtml(r,stage,data,ro){
   const fl=Object.fromEntries(FIELDS[stage].map(f=>[f[0],f])),inw=r.stages.inward.data;
@@ -328,28 +382,28 @@ function frame(r,stage,inner,bar,extra){
   const todayHas=(r.updates||[]).some(u=>u.update_date===today());
   const chips=cur==='completed'?`<span class="chip ok">Completed</span>${o.status?`<span class="chip">${esc(o.status)}</span>`:''}`:`<span class="chip">Next: ${LBL[cur]}</span>${dr&&isEd()?'<span class="chip draft">Draft saved</span>':''}${inWin(r)?(todayHas?'<span class="chip ok">Updated today</span>':'<span class="chip warn">No update today</span>'):''}`;
   const step=(s,i)=>`<a href="#/r/${id}/${s}" class="${s===stage?'on':''}"><span class="n ${r.stages[s].state}">${r.stages[s].state==='submitted'?'&#10003;':i}</span>${LBL[s]}</a>`;
-  return head(esc(r.battery_no),'#/')+`<div class="sub" style="margin:0 0 6px"><span>${esc(r.ref)}</span>${r.bms_no?`<span>BMS ${esc(r.bms_no)}</span>`:''}</div><div class="meta" style="margin:0 0 12px">${chips}</div>
+  return head(esc(r.battery_no),'#/')+`<div class="sub" style="margin:0 0 6px"><span>${esc(r.ref)}</span>${r.vin?`<span>VIN ${esc(r.vin)}</span>`:''}${r.bms_no?`<span>BMS ${esc(r.bms_no)}</span>`:''}</div><div class="meta" style="margin:0 0 12px">${chips}</div>
   <nav class="steps" aria-label="Stages">${step('inward',1)}${step('problem',2)}${step('solution',3)}<a href="#/r/${id}/updates" class="${stage==='updates'?'on':''}"><span class="n log">${(r.updates||[]).length||'+'}</span>Daily log</a>${step('outward',4)}</nav>${inner}${extra||''}${bar||''}`;
 }
 function details(r){
-  return isEd()?`<details><summary>Battery details</summary><div class="grid" style="margin-top:10px"><label>Battery number<input id="mb" value="${esc(r.battery_no)}"></label><label>BMS number<input id="mm" value="${esc(r.bms_no)}"></label></div><div class="mini"><button class="b" id="msave">Save details</button><button class="b d" id="del">Delete record</button></div></details>`:'';
+  return isEd()?`<details><summary>Battery details</summary><div class="grid" style="margin-top:10px"><label>Battery number<input id="mb" value="${esc(r.battery_no)}"></label><label>VIN<input id="mv" value="${esc(r.vin||'')}" autocapitalize="characters" maxlength="30"></label><label>BMS number<input id="mm" value="${esc(r.bms_no)}"></label></div><div class="mini"><button class="b" id="msave">Save details</button><button class="b d" id="del">Delete record</button></div></details>`:'';
 }
 function wireDetails(r,back){
-  if($('#msave'))$('#msave').onclick=async()=>{try{const x=await api(`/api/services/${r.id}/meta`,{method:'PUT',body:{battery_no:$('#mb').value,bms_no:$('#mm').value}});toast('Details saved');x.updates=r.updates;draw(x,back);}catch(e){toast(e.message,true);}};
+  if($('#msave'))$('#msave').onclick=async()=>{try{const x=await api(`/api/services/${r.id}/meta`,{method:'PUT',body:{battery_no:$('#mb').value,bms_no:$('#mm').value,vin:$('#mv').value}});toast('Details saved');x.updates=r.updates;draw(x,back);}catch(e){toast(e.message,true);}};
   if($('#del'))$('#del').onclick=async()=>{
     if(!await ask('Delete '+r.battery_no+'?','This also removes its stages and daily updates. It cannot be undone.','Delete','danger'))return;
     try{await api('/api/services/'+r.id,{method:'DELETE'});dirty=false;toast('Record deleted');location.hash='/';}catch(e){toast(e.message,true);}
   };
 }
-const PAIRNOTE={inward:'Saved now. It is posted to Teams together with the Problem stage.',problem:'This posts one Teams message with the Inward and Problem stages together.',solution:'Saved now. It is posted to Teams together with the Outward stage.',outward:'This posts one Teams message with the Solution and Outward stages together.'};
-function review(stage,r,data){
+const PAIRNOTE={inward:'Saved now. Teams gets the Service ref, VIN and problem when you submit the Problem stage.',problem:'This posts the Service ref, VIN and the problem to Teams. All readings stay in the app and Excel.',solution:'Saved now. Teams gets the solution when you submit the Outward stage.',outward:'This posts the Service ref, VIN, the solution and whether it was solved to Teams. All readings stay in the app and Excel.'};
+function review(stage,r,data,extra){
   return new Promise(res=>{
     const rows=FIELDS[stage].map(([k,l])=>[lab(stage,k,l),data[k]]);
     const filled=rows.filter(x=>x[1]!==undefined&&String(x[1]).trim()!=='');
     const blank=rows.length-filled.length;
     const show=(l,v)=>/date$/i.test(l)||l==='Date'?fmt(v):l==='Problem solved'?(v==='yes'?'Yes':'No'):v;
     const el=document.createElement('div');el.className='sheet-bg';
-    el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Review before submitting"><h2>Review ${LBL[stage]} stage</h2><p class="sub" style="margin:2px 0 4px"><span>${esc(r.battery_no)}</span>${blank?`<span>${blank} box${blank>1?'es':''} left blank</span>`:''}</p><div class="note ok" style="margin:6px 0 4px">${PAIRNOTE[stage]}</div><div class="rvl">${filled.map(([l,v])=>`<div class="rv"><span>${esc(l)}</span><b>${esc(show(l,v))}</b></div>`).join('')}</div><div class="bar2"><button class="b" id="rvc">Back to edit</button><button class="b p" id="rvs">${stage==='problem'||stage==='outward'?'Submit and post':'Submit'}</button></div></div>`;
+    el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Review before submitting"><h2>Review ${LBL[stage]} stage</h2><p class="sub" style="margin:2px 0 4px"><span>${esc(r.battery_no)}</span>${blank?`<span>${blank} box${blank>1?'es':''} left blank</span>`:''}</p><div class="note ok" style="margin:6px 0 4px">${PAIRNOTE[stage]}${extra?'<br>'+esc(extra):''}</div><div class="rvl">${filled.map(([l,v])=>`<div class="rv"><span>${esc(l)}</span><b>${esc(show(l,v))}</b></div>`).join('')}</div><div class="bar2"><button class="b" id="rvc">Back to edit</button><button class="b p" id="rvs">${stage==='problem'||stage==='outward'?'Submit and post':'Submit'}</button></div></div>`;
     const end=v=>{el.remove();res(v);};
     el.addEventListener('click',e=>{if(e.target===el)end(false);});
     document.body.appendChild(el);
@@ -367,11 +421,12 @@ function draw(r,stage){
   else body=`<div id="f">${formHtml(r,stage,data,ro)}</div>`;
   const bar=!ed?'':S.state==='submitted'?`<div class="bar"><button class="b" id="reopen">Reopen to edit</button></div>`:`<div class="bar"><button class="b" id="draft">Save draft</button><button class="b p" id="submit"${prior.length?' disabled':''}>Review and submit</button></div>`;
   const notes=`${ed&&S.state==='draft'?'<div class="note">Draft saved. Nothing has been posted to Teams yet.</div>':''}${ed&&S.state==='submitted'?(S.data._posted?'<div class="note ok">Submitted and posted to Teams.</div>':stage==='inward'||stage==='solution'?`<div class="note ok">Submitted. It is posted to Teams together with the ${stage==='inward'?'Problem':'Outward'} stage.</div>`:'<div class="note">Submitted, but the Teams post did not go through. Reopen and submit again to retry.</div>'):''}${ed&&prior.length&&S.state!=='submitted'?`<div class="note">You can save a draft now. Submit the ${prior.map(s=>LBL[s]).join(', ')} stage first to submit this one.</div>`:''}`;
-  paint(frame(r,stage,notes+body,bar,details(r)));
+  const photosHtml=stage==='problem'&&ed?(S.state==='submitted'?'<p class="sub" style="margin:14px 18px 0">Photos are sent to Teams when the stage is submitted. They are not saved in the app.</p>':'<div class="sh">Photos</div><div class="gc"><div class="ph" id="ph"></div><p class="sub" style="margin:0;padding:0 18px 14px">Posted to Teams with the problem description. Not saved in the app. Up to 3 photos.</p><input id="pf" type="file" accept="image/*" multiple hidden></div>'):'';
+  paint(frame(r,stage,notes+body+photosHtml,bar,details(r)));
+  if($('#ph'))wirePhotos(id);
   const F=$('#f');
   if(F&&!ro){
-    const upd=()=>{const ip=F.querySelector('[data-k=ip67_psi]');if(ip){const v=ip.value,bad=v!==''&&(!(+v>=20)||+v>40);$('#ipH').textContent=bad?'IP67 test must be between 20 and 40 psi':'';}};
-    F.addEventListener('input',()=>{dirty=true;upd();});upd();
+    F.addEventListener('input',()=>{dirty=true;});
     F.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();const els=[...F.querySelectorAll('input,select,textarea')].filter(x=>!x.disabled&&!x.readOnly);const i=els.indexOf(e.target);if(els[i+1])els[i+1].focus();else e.target.blur();}});
   }
   const collect=()=>{const o={};if(F)F.querySelectorAll('[data-k]').forEach(e=>o[e.dataset.k]=e.value);return o;};
@@ -379,12 +434,12 @@ function draw(r,stage){
   const keep=x=>{x.updates=r.updates;return x;};
   const save=async submit=>{
     const data2=collect();
-    if(submit){const ip=data2.ip67_psi;if(ip&&(!(+ip>=20)||+ip>40))return toast('IP67 test must be between 20 and 40 psi',true,4500);if(!await review(stage,r,data2))return;}
+    if(submit){const pc=stage==='problem'?(photoStore[id]||[]).length:0;if(!await review(stage,r,data2,stage==='problem'?(pc?`${pc} photo${pc>1?'s':''} will be posted with it. Photos are not saved.`:'No photos attached.'):''))return;}
     busy(true);
     try{
-      const res=await api(`/api/services/${id}/${stage}`,{method:'PUT',body:{data:data2,submit}});
-      dirty=false;keep(res.record);
-      if(submit){const t=res.teams;if(t&&t.skipped)toast(`Submitted. It will be posted to Teams together with the ${t.wait} stage.`,false,4200);else toast(t&&t.ok?'Submitted and posted to Teams':`Submitted and saved, but the Teams post failed (status ${t?t.status:'?'}). Check the relay.`,!(t&&t.ok),t&&t.ok?3200:7000);
+      const res=await api(`/api/services/${id}/${stage}`,{method:'PUT',body:{data:data2,submit,photos:stage==='problem'&&submit?(photoStore[id]||[]):undefined}});
+      dirty=false;keep(res.record);if(submit)delete photoStore[id];
+      if(submit){const t=res.teams;if(t&&t.skipped)toast(`Submitted. It will be posted to Teams together with the ${t.wait} stage.`,false,4200);else{const ph=res.photos,pn=ph?(ph.failed?` ${ph.failed} photo${ph.failed>1?'s':''} could not be posted.`:` ${ph.sent} photo${ph.sent>1?'s':''} included.`):'',ok=t&&t.ok&&!(ph&&ph.failed);toast(t&&t.ok?'Submitted and posted to Teams.'+pn:`Submitted and saved, but the Teams post failed (status ${t?t.status:'?'}). Check the relay.`,!ok,ok?3600:7000);}
         const nx=res.record.current_stage==='completed'?stage:res.record.current_stage;history.replaceState(null,'',`#/r/${id}/${nx}`);draw(res.record,nx);}
       else{toast('Draft saved');draw(res.record,stage);}
     }catch(e){toast(e.message,true,6000);busy(false);if(prior.length&&$('#submit'))$('#submit').disabled=true;}
@@ -458,7 +513,7 @@ async function exportXlsx(){
     const [all,ups]=await Promise.all([api('/api/services?limit=5000'),api('/api/updates')]);
     const rs=all.sort((a,c)=>a.id-c.id),byId=new Map(rs.map(r=>[r.id,r]));
     const sub=(r,s)=>r.stages[s].state==='submitted'?r.stages[s].data:null;
-    const base=r=>({'Service ref':r.ref,'Battery no.':r.battery_no,'BMS no.':r.bms_no});
+    const base=r=>({'Service ref':r.ref,'VIN':r.vin||'','Battery no.':r.battery_no,'BMS no.':r.bms_no});
     const meas=(s,d)=>{const o={};MEAS.forEach(([k,l])=>o[lab(s,k,l)]=d[k]??'');return o;};
     const inw=rs.filter(r=>sub(r,'inward')).map(r=>({...base(r),...meas('inward',sub(r,'inward'))}));
     const outw=rs.filter(r=>sub(r,'outward')).map(r=>({...base(r),...meas('outward',sub(r,'outward')),'Status':sub(r,'outward').status??''}));
@@ -467,10 +522,10 @@ async function exportXlsx(){
     if(!inw.length&&!outw.length&&!notes.length&&!daily.length){toast('Nothing submitted yet, so there is nothing to export.',true);return;}
     const wb=XLSX.utils.book_new();
     const add=(name,rows,hdr)=>{const ws=rows.length?XLSX.utils.json_to_sheet(rows):XLSX.utils.aoa_to_sheet([hdr]);const cols=Object.keys(rows[0]||{}).length?Object.keys(rows[0]):hdr;ws['!cols']=cols.map(h=>({wch:/Work done|description|Solution proposed|Remarks/i.test(h)?40:Math.max(12,String(h).length+2)}));XLSX.utils.book_append_sheet(wb,ws,name);};
-    add('Inward',inw,['Service ref','Battery no.','BMS no.',...MEAS.map(([k,l])=>lab('inward',k,l))]);
-    add('Outward',outw,['Service ref','Battery no.','BMS no.',...MEAS.map(([k,l])=>lab('outward',k,l)),'Status']);
-    add('Service Notes',notes,['Service ref','Battery no.','BMS no.','Inward date','Problem description','Solution proposed','Problem solved','Outward date','Status']);
-    add('Daily Updates',daily,['Service ref','Battery no.','BMS no.','Pack state','Date','Work done','Status','Remarks']);
+    add('Inward',inw,['Service ref','VIN','Battery no.','BMS no.',...MEAS.map(([k,l])=>lab('inward',k,l))]);
+    add('Outward',outw,['Service ref','VIN','Battery no.','BMS no.',...MEAS.map(([k,l])=>lab('outward',k,l)),'Status']);
+    add('Service Notes',notes,['Service ref','VIN','Battery no.','BMS no.','Inward date','Problem description','Solution proposed','Problem solved','Outward date','Status']);
+    add('Daily Updates',daily,['Service ref','VIN','Battery no.','BMS no.','Pack state','Date','Work done','Status','Remarks']);
     const fname='battery-service-log-'+today()+'.xlsx',C=window.Capacitor;
     if(C&&C.isNativePlatform&&C.isNativePlatform()){
       const w=await C.Plugins.Filesystem.writeFile({path:fname,data:XLSX.write(wb,{type:'base64',bookType:'xlsx'}),directory:'CACHE'});
