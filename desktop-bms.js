@@ -1,7 +1,7 @@
-/* Battery Service Log: desktop website layout + BMS port reader.
+/* Battery Service Log: desktop website layout + BMS log-file import.
    Load it with ONE line in index.html, just before </body>:   <script src="desktop-bms.js"></script>
    - Everything here is limited to desktop browsers (width 1024px+, mouse). Phones and the Android app are not touched.
-   - The BMS reader needs Chrome or Edge on a computer (Web Serial) and the site opened over https. */
+   - The BMS import reads a saved log file you attach; no port connection is used. */
 (function () {
   'use strict';
   var DESK = '(min-width:1024px) and (hover:hover) and (pointer:fine)';
@@ -73,17 +73,32 @@ label.bms-need{box-shadow:inset 4px 0 0 var(--orange)}
 label.bms-ok{box-shadow:inset 4px 0 0 var(--green)}
 `;
 
-  var st = { port: null, reader: null, buf: '', baud: +(localStorage.getItem('bms_baud') || 115200), msg: '', bad: false, timer: null };
+  var st = { msg: '', bad: false };
   var $ = function (s) { return document.querySelector(s); };
-  var enabled = function () { return 'serial' in navigator && window.matchMedia(DESK).matches; };
+  var enabled = function () { return window.matchMedia(DESK).matches; };
   var num = function (x, d) { var n = parseFloat(x); return isNaN(n) ? '' : String(+n.toFixed(d)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  /* ---- reading the port text ---- */
-  var RE1 = /Total Voltage of the Pack\s*--\s*([-\d.]+)[\s\S]*?Min volt\s*-\s*([-\d.]+)\s+Min Cellno\s*-\s*(\d+)\s+Max volt\s*-\s*([-\d.]+)\s+Max Cellno\s*-\s*(\d+)\s+Max Temp\s*-\s*([-\d.]+)\s+Max tempno\s*-\s*(\d+)\s+Min Temp\s*-\s*([-\d.]+)\s+Min Tempno\s*-\s*(\d+)\s+Difference between min and max\s*-\s*([-\d.]+)\s*V/;
-  var RE2 = /Fuel Gauge Pack Voltage\s*--\s*([-\d.]+)[\s\S]*?SOC percentage\s*-\s*([-\d.]+)\s/;
+  /* ---- reading the log text (the last complete reading in the file wins) ---- */
+  var RE1 = /Total Voltage of the Pack\s*--\s*([-\d.]+)[\s\S]*?Min volt\s*-\s*([-\d.]+)\s+Min Cellno\s*-\s*(\d+)\s+Max volt\s*-\s*([-\d.]+)\s+Max Cellno\s*-\s*(\d+)\s+Max Temp\s*-\s*([-\d.]+)\s+Max tempno\s*-\s*(\d+)\s+Min Temp\s*-\s*([-\d.]+)\s+Min Tempno\s*-\s*(\d+)\s+Difference between min and max\s*-\s*([-\d.]+)\s*V/g;
+  var RE2 = /Fuel Gauge Pack Voltage\s*--\s*([-\d.]+)[\s\S]*?SOC percentage\s*-\s*([-\d.]+)(?=\s|$)/g;
+  function last(re, text) { var m, r = null; re.lastIndex = 0; while ((m = re.exec(text))) r = m; return r; }
+  function decode(buf) {
+    var u = new Uint8Array(buf);
+    if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(u);
+    if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder('utf-16be').decode(u);
+    return new TextDecoder('utf-8').decode(u);
+  }
+  function readFile(f) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(decode(r.result)); };
+      r.onerror = function () { rej(new Error('The file could not be read.')); };
+      r.readAsArrayBuffer(f);
+    });
+  }
 
-  /* ---- filling the Inward boxes ---- */
+  /* ---- filling the Inward / Outward boxes ---- */
   function box(k) { var el = $('#f [data-k="' + k + '"]'); return el && !el.disabled ? el : null; }
   function put(k, v, manual) {
     var el = box(k); if (!el) return;
@@ -92,7 +107,7 @@ label.bms-ok{box-shadow:inset 4px 0 0 var(--green)}
     var lb = el.closest('label');
     if (lb) { lb.classList.remove('bms-ok', 'bms-need'); lb.classList.add(manual ? 'bms-need' : 'bms-ok'); }
   }
-  function labelOf(k) { var el = box(k), l = el && el.closest('label'); var s = l && l.querySelector('.lb'); return s ? s.textContent : k; }
+  function labelOf(k) { var el = box(k), l = el && el.closest('label'), s = l && l.querySelector('.lb'); return s ? s.textContent : k; }
   function pending() {
     var names = [];
     MANUAL_KEYS.forEach(function (k) {
@@ -102,24 +117,34 @@ label.bms-ok{box-shadow:inset 4px 0 0 var(--green)}
     });
     return names;
   }
-  function apply(n, m) {
-    if (!$('#f') || !box('pack_voltage')) { return; }
-    if (n === 1) {
-      put('pack_voltage', num(m[1], DEC_V));
-      put('min_string_voltage', num(m[2], DEC_V)); put('min_string_no', num(m[3], 0));
-      put('max_string_voltage', num(m[4], DEC_V)); put('max_string_no', num(m[5], 0));
-      var hot = parseFloat(m[6]) <= -270, cold = parseFloat(m[8]) <= -270;
-      put('max_temp', hot ? '' : num(m[6], 2), hot);
-      put('min_temp', cold ? '' : num(m[8], 2), cold);
-      put('diff_voltage', num(m[10], DEC_V));
-      var left = pending();
-      say('Cell log captured.\nPack ' + num(m[1], DEC_V) + ' V, min ' + num(m[2], DEC_V) + ' V (cell ' + m[3] + '), max ' + num(m[4], DEC_V) + ' V (cell ' + m[5] + '), difference ' + num(m[10], DEC_V) + ' V.' +
-        (hot || cold ? '\nTemperature read -273.149 (no sensor), so it is left empty for you to type.' : '') +
-        '\nStill to enter by hand: ' + left.join(', ') + '.');
-    } else {
-      put('fuel_gauge', num(m[1], DEC_V)); put('soc', num(m[2], DEC_SOC));
-      say('Idle-state values captured.\nFuel gauge ' + num(m[1], DEC_V) + ' V, SOC ' + num(m[2], DEC_SOC) + ' %.\nStill to enter by hand: ' + (pending().join(', ') || 'nothing') + '.');
+  function fill1(m) {
+    put('pack_voltage', num(m[1], DEC_V));
+    put('min_string_voltage', num(m[2], DEC_V)); put('min_string_no', num(m[3], 0));
+    put('max_string_voltage', num(m[4], DEC_V)); put('max_string_no', num(m[5], 0));
+    var hot = parseFloat(m[6]) <= -270, cold = parseFloat(m[8]) <= -270;
+    put('max_temp', hot ? '' : num(m[6], 2), hot);
+    put('min_temp', cold ? '' : num(m[8], 2), cold);
+    put('diff_voltage', num(m[10], DEC_V));
+    return 'Cell log: pack ' + num(m[1], DEC_V) + ' V, min ' + num(m[2], DEC_V) + ' V (cell ' + m[3] + '), max ' + num(m[4], DEC_V) + ' V (cell ' + m[5] + '), difference ' + num(m[10], DEC_V) + ' V.' +
+      (hot || cold ? '\nTemperature reads -273.149 (no sensor), so it is left empty for you to type.' : '');
+  }
+  function fill2(m) {
+    put('fuel_gauge', num(m[1], DEC_V)); put('soc', num(m[2], DEC_SOC));
+    return 'Idle state: fuel gauge ' + num(m[1], DEC_V) + ' V, SOC ' + num(m[2], DEC_SOC) + ' %.';
+  }
+  async function loadFiles(files) {
+    var m1 = null, m2 = null, names = [];
+    for (var i = 0; i < files.length; i++) {
+      var t = await readFile(files[i]), a = last(RE1, t), b = last(RE2, t);
+      names.push(files[i].name); if (a) m1 = a; if (b) m2 = b;
     }
+    if (!box('pack_voltage')) return;
+    if (!m1 && !m2) return say('No BMS readings found in ' + names.join(', ') + '.\nThe file should hold the cell log (Min volt, Max volt, Difference) or the idle-state lines (Fuel Gauge Pack Voltage, SOC percentage).', true);
+    var out = ['Read ' + names.join(', ') + '.'];
+    if (m1) out.push(fill1(m1)); else out.push('No cell log in this file, so the voltage and temperature boxes are unchanged.');
+    if (m2) out.push(fill2(m2)); else out.push('No idle-state values (fuel gauge, SOC) in this file. Attach that file too if you have it.');
+    var left = pending(); out.push('Still to enter by hand: ' + (left.join(', ') || 'nothing') + '.');
+    say(out.join('\n'));
   }
   function zeroFill() {
     if (!box('pack_voltage')) return;
@@ -127,64 +152,19 @@ label.bms-ok{box-shadow:inset 4px 0 0 var(--green)}
     say('All readings set to 0 for a pack with no values.\nStill to enter by hand: ' + (pending().join(', ') || 'nothing') + '.');
   }
 
-  /* ---- serial port ---- */
-  function say(t, bad) { st.msg = t; st.bad = !!bad; var m = $('#bms .msg'); if (m) { m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); } }
-  async function connect(choose) {
-    try {
-      var ps = await navigator.serial.getPorts(), p;
-      p = (!choose && ps.length === 1) ? ps[0] : await navigator.serial.requestPort();
-      await p.open({ baudRate: st.baud, bufferSize: 65536 });
-      st.port = p; st.buf = ''; say('Connected. The BMS keeps sending values; press 1 or 2 when its program is running.');
-      paint(); readLoop(p);
-    } catch (e) {
-      if (e && e.name === 'NotFoundError') return;
-      say('Could not open the port: ' + (e && e.message ? e.message : e) + '\nClose any other program using it (serial monitor, upload tool) and try again.', true); paint();
-    }
-  }
-  async function readLoop(p) {
-    var dec = new TextDecoder();
-    while (p.readable) {
-      var rd = p.readable.getReader(); st.reader = rd;
-      try { for (;;) { var r = await rd.read(); if (r.done) break; st.buf += dec.decode(r.value, { stream: true }); if (st.buf.length > 120000) st.buf = st.buf.slice(-60000); } }
-      catch (e) { /* fatal errors null p.readable and end the loop */ }
-      finally { rd.releaseLock(); }
-      if (st.port !== p) break;
-    }
-    try { await p.close(); } catch (e) { }
-    if (st.port === p) { st.port = null; clearInterval(st.timer); say('Port disconnected. Press Connect again (needed after uploading new code).', true); paint(); }
-  }
-  function disconnect() { var r = st.reader; st.port = null; clearInterval(st.timer); if (r) { try { r.cancel(); } catch (e) { } } say('Disconnected.'); paint(); }
-  function capture(n) {
-    if (!st.port) return say('Connect the BMS port first.', true);
-    st.buf = ''; var t0 = Date.now(), re = n === 1 ? RE1 : RE2;
-    say('Waiting for ' + (n === 1 ? 'the cell log' : 'the idle-state values') + ' from the BMS...');
-    clearInterval(st.timer);
-    st.timer = setInterval(function () {
-      var m = re.exec(st.buf);
-      if (m) { clearInterval(st.timer); apply(n, m); }
-      else if (Date.now() - t0 > 45000) { clearInterval(st.timer); say('Nothing readable arrived in 45 seconds. Check the cable and baud rate, and that the right BMS program is running.', true); }
-    }, 150);
-  }
-
   /* ---- the panel above the Inward and Outward forms ---- */
+  function say(t, bad) { st.msg = t; st.bad = !!bad; var m = $('#bms .msg'); if (m) { m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); } }
   function paint() {
     var d = $('#bms'); if (!d) return;
-    var bauds = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600];
-    d.innerHTML = '<div class="sh">BMS reader</div><div class="gc">' +
-      '<div class="bhead"><span class="dot' + (st.port ? ' on' : '') + '"></span><b>' + (st.port ? 'Connected at ' + st.baud + ' baud' : 'Not connected') + '</b><span style="flex:1"></span>' +
-      '<span class="bq">Baud <select data-a="baud"' + (st.port ? ' disabled' : '') + '>' + bauds.map(function (b) { return '<option' + (b === st.baud ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select></span></div>' +
-      '<div class="btns"><button class="b p" data-a="' + (st.port ? 'disc' : 'conn') + '">' + (st.port ? 'Disconnect' : 'Connect port') + '</button>' +
-      (st.port ? '' : '<button class="b" data-a="choose">Choose port</button>') +
-      '<button class="b" data-a="c1"' + (st.port ? '' : ' disabled') + '>1 &middot; Capture cell log</button>' +
-      '<button class="b" data-a="c2"' + (st.port ? '' : ' disabled') + '>2 &middot; Capture idle values</button>' +
-      '<button class="b d" data-a="zero">No values (defect pack)</button></div>' +
-      '<div class="tip">Upload the first BMS code and press 1, then upload the second code, reconnect if the port dropped, and press 2. Battery number, VIN, BMS number, capacity and IP67 test stay manual.</div>' +
+    d.innerHTML = '<div class="sh">BMS log file</div><div class="gc">' +
+      '<div class="btns" style="padding-top:14px"><button class="b p" data-a="attach">Attach BMS log file</button><button class="b d" data-a="zero">No values (defect pack)</button><input type="file" id="bmsf" multiple hidden></div>' +
+      '<div class="tip">Attach the saved BMS output (or drop it here). The readings are mapped into the boxes below. If the cell log and the idle-state values are in two files, select both together or attach them one after the other. Battery number, VIN, BMS number, capacity and IP67 test stay manual.</div>' +
       '<div class="msg' + (st.bad ? ' bad' : '') + '">' + esc(st.msg) + '</div></div>';
   }
+  function take(list) { loadFiles(Array.prototype.slice.call(list)).catch(function (e) { say(e.message, true); }); }
   function onClick(e) {
-    var a = e.target.closest('[data-a]'); if (!a || a.disabled) return; a = a.dataset.a;
-    if (a === 'conn') connect(false); else if (a === 'choose') connect(true); else if (a === 'disc') disconnect();
-    else if (a === 'c1') capture(1); else if (a === 'c2') capture(2);
+    var a = e.target.closest('[data-a]'); if (!a) return; a = a.dataset.a;
+    if (a === 'attach') $('#bmsf').click();
     else if (a === 'zero') {
       if (typeof ask === 'function') ask('Fill every reading with 0?', 'Use this for a defect pack that gives no values. Capacity and the IP67 test stay for you to enter.', 'Fill zeros', 'danger').then(function (ok) { if (ok) zeroFill(); });
       else if (window.confirm('Fill every reading with 0?')) zeroFill();
@@ -194,9 +174,11 @@ label.bms-ok{box-shadow:inset 4px 0 0 var(--green)}
     if (!enabled() || $('#bms')) return;
     var f = $('#f'); if (!f || !f.querySelector('[data-k="pack_voltage"]') || f.querySelector('[data-k]:disabled')) return;
     var d = document.createElement('div'); d.id = 'bms'; f.parentNode.insertBefore(d, f);
+    st.msg = ''; st.bad = false; paint();
     d.addEventListener('click', onClick);
-    d.addEventListener('change', function (e) { if (e.target.dataset.a === 'baud') { st.baud = +e.target.value; localStorage.setItem('bms_baud', st.baud); } });
-    paint();
+    d.addEventListener('change', function (e) { if (e.target.id === 'bmsf') { var l = e.target.files; take(l); e.target.value = ''; } });
+    d.addEventListener('dragover', function (e) { e.preventDefault(); });
+    d.addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) take(e.dataTransfer.files); });
   }
 
   var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
